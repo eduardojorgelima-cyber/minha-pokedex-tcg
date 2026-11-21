@@ -1,0 +1,17 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId}/cards/{pokemonId} {
+      allow read, delete: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null && request.auth.uid == userId
+        && pokemonId.matches('^[0-9]{1,4}$')
+        && int(pokemonId) >= 1 && int(pokemonId) <= 1025
+        && request.resource.data.keys().hasOnly(['qty','note','updatedAt'])
+        && request.resource.data.qty is int
+        && request.resource.data.qty >= 0 && request.resource.data.qty <= 9999
+        && request.resource.data.note is string
+        && request.resource.data.note.size() <= 1500
+        && request.resource.data.updatedAt is int;
+    }
+  }
+}
