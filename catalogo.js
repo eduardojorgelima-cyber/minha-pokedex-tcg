@@ -9,38 +9,51 @@ let db,auth,user=null,owned=[],current={id:1,name:'Bulbasaur'},cards=[],page=0,u
 const size=36;
 const base=location.origin+location.pathname;
 function msg(s){$('tcgMessage').textContent=s}
-// Correção V2.1: recuperação de imagens do catálogo sem alterar dados.
-function candidates(raw, id) {
-  const urls = [];
-  try {
-    const u = new URL(raw);
-    if (u.protocol !== 'https:') return [];
-    if (u.hostname === 'assets.tcgdex.net') {
-      const root = u.origin + u.pathname.replace(/\/(low|high)\.(webp|png)$/i, '').replace(/\/$/, '');
-      for (const suffix of ['low.webp','low.png','high.webp','high.png']) urls.push(root+'/'+suffix);
-      const m = root.match(/\/sv03\.5\/(\d+)$/);
-      if(m) urls.push(`https://images.pokemontcg.io/sv3pt5/${Number(m[1])}.png`);
-
-    } else urls.push(u.href);
-  } catch {}
-  return [...new Set(urls)];
+// V2.2 — catálogo complementar, sem alterar os IDs TCGdex existentes.
+const DATA_ROOT='https://raw.githubusercontent.com/PokemonTCG/pokemon-tcg-data/master/';
+const pendingData=new Map();
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const num=s=>String(s||'').toUpperCase().replace(/^([A-Z]*)0+(?=\d)/,'$1');
+async function dataJSON(url){
+ if(pendingData.has(url))return pendingData.get(url);
+ const task=(async()=>{const cache=await (globalThis.caches?.open('pokedex-tcg-data-v22').catch(()=>null));const cached=await cache?.match(url);if(cached){try{return await cached.json()}catch{}}
+ const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);
+ try{const res=await fetch(url,{signal:controller.signal});if(!res.ok)throw Error('HTTP '+res.status);const copy=res.clone();const data=await res.json();if(cache)await cache.put(url,copy).catch(()=>{});return data}finally{clearTimeout(timer)}})();
+ pendingData.set(url,task);try{return await task}catch(e){pendingData.delete(url);throw e}
 }
+function cardParts(c){const id=String(c.id||c.catalogId||'');const i=id.lastIndexOf('-');return i>0?[id.slice(0,i),id.slice(i+1)]:[]}
+async function alternate(c){
+ const [setId,number]=cardParts(c);if(!setId||!number)return [];
+ const [dex,sets]=await Promise.all([dataJSON('https://api.tcgdex.net/v2/en/sets/'+encodeURIComponent(setId)),dataJSON(DATA_ROOT+'sets/en.json')]);
+ const matches=sets.filter(s=>norm(s.name)===norm(dex.name));if(matches.length!==1)return [];
+ const source=await dataJSON(DATA_ROOT+'cards/en/'+encodeURIComponent(matches[0].id)+'.json');
+ const hits=source.filter(x=>num(x.number)===num(number)&&norm(x.name)===norm(c.name));if(hits.length!==1)return [];
+ return [hits[0].images?.small,hits[0].images?.large].filter(x=>typeof x==='string'&&x.startsWith('https://images.pokemontcg.io/'));
+}
+function primaryImages(raw){try{const u=new URL(raw);if(u.protocol!=='https:')return [];if(u.hostname!=='assets.tcgdex.net')return [u.href];const root=u.origin+u.pathname.replace(/\/(low|high)\.(webp|png)$/i,'').replace(/\/$/,'');return ['low.webp','low.png','high.webp','high.png'].map(s=>root+'/'+s)}catch{return []}}
 function imageElement(c){
- const box=addEl('div','tcg-image-recovery');
- const img=document.createElement('img');img.alt='Carta '+(c.name||c.catalogId||c.id);img.loading='lazy';img.referrerPolicy='no-referrer';
+ const box=addEl('div','tcg-image-recovery');box.dataset.imageState='pending';
+ const img=document.createElement('img');img.alt='Carta '+(c.name||c.catalogId||c.id);img.referrerPolicy='no-referrer';img.loading='eager';
  const status=addEl('small','','Carregando imagem…');status.setAttribute('role','status');
  const retry=addEl('button','','Tentar novamente');retry.type='button';retry.hidden=true;
- const urls=candidates(c.image,c.id||c.catalogId);let i=0;
- function next(){if(i>=urls.length){img.hidden=true;status.textContent='Imagem indisponível';retry.hidden=!urls.length;return;}img.hidden=false;status.textContent='Carregando imagem…';retry.hidden=true;img.src=urls[i++];}
- img.onload=()=>{status.textContent='';retry.hidden=true;img.hidden=false;};img.onerror=next;retry.onclick=()=>{i=0;next();};box.append(img,status,retry);next();return box;
+ const zoom=addEl('button','','Ampliar');zoom.type='button';zoom.hidden=true;
+ let generation=0;let loaded='';let timer;
+ async function run(){const token=++generation;clearTimeout(timer);img.hidden=false;retry.hidden=true;zoom.hidden=true;box.dataset.imageState='pending';status.textContent='Carregando imagem…';
+ let urls=[];try{urls=await alternate(c)}catch{}if(token!==generation)return;
+ urls=[...new Set([...urls,...primaryImages(c.image)])];let i=0;
+ function next(){if(token!==generation)return;clearTimeout(timer);if(i>=urls.length){img.hidden=true;box.dataset.imageState='missing';status.textContent='Imagem indisponível nas fontes';retry.hidden=false;return}img.hidden=false;img.src=urls[i++];timer=setTimeout(next,7000)}
+ img.onload=()=>{if(token!==generation)return;clearTimeout(timer);loaded=img.currentSrc||img.src;status.textContent='';box.dataset.imageState='available';zoom.hidden=false;retry.hidden=true};img.onerror=next;next();}
+ retry.onclick=run;zoom.onclick=()=>{if(!loaded)return;const overlay=addEl('dialog','tcg-zoom');const full=document.createElement('img');full.src=loaded;full.alt=img.alt;const close=addEl('button','','Fechar');close.onclick=()=>overlay.close();overlay.addEventListener('close',()=>overlay.remove(),{once:true});overlay.append(full,close);document.body.append(overlay);overlay.showModal()};
+ box.append(img,status,retry,zoom);run();return box;
 }
+
 function addEl(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el}
 function start(){
- const dialog=document.createElement('dialog');dialog.id='tcgDialog';dialog.className='tcg-dialog';dialog.innerHTML='<button class="tcg-close" id="tcgClose">Fechar</button><h2 id="tcgTitle">Cartas</h2><p class="tcg-notice" id="tcgMessage"></p><div class="tcg-bar"><button id="tcgTabCatalog" class="primary">Buscar cartas</button><button id="tcgTabOwned">Minhas versões</button></div><div id="tcgCatalog"><div class="tcg-form"><input id="tcgQuery" placeholder="Nome da carta"><button id="tcgSearch">Pesquisar</button></div><div id="tcgResults" class="tcg-list"></div><div class="tcg-bar" style="margin-top:10px"><button id="tcgMore">Carregar mais</button></div><details><summary>Não encontrou a carta? Cadastro manual</summary><div class="tcg-form"><input id="manualId" placeholder="Identificador (ex.: coleção-123)"><input id="manualName" placeholder="Nome da carta"><input id="manualImage" placeholder="URL da imagem (opcional)"><button id="manualAdd">Adicionar</button></div></details></div><div id="tcgOwned" class="hidden"></div>';
+ const dialog=document.createElement('dialog');dialog.id='tcgDialog';dialog.className='tcg-dialog';dialog.innerHTML='<button class="tcg-close" id="tcgClose">Fechar</button><h2 id="tcgTitle">Cartas</h2><p class="tcg-notice" id="tcgMessage"></p><div class="tcg-bar"><button id="tcgTabCatalog" class="primary">Buscar cartas</button><button id="tcgTabOwned">Minhas versões</button></div><div id="tcgCatalog"><div class="tcg-form"><input id="tcgQuery" placeholder="Nome da carta"><button id="tcgSearch">Pesquisar</button></div><label><input type="checkbox" id="tcgOnlyImages"> Ocultar cartas com imagem indisponível</label><div id="tcgResults" class="tcg-list"></div><div class="tcg-bar" style="margin-top:10px"><button id="tcgMore">Carregar mais</button></div><details><summary>Não encontrou a carta? Cadastro manual</summary><div class="tcg-form"><input id="manualId" placeholder="Identificador (ex.: coleção-123)"><input id="manualName" placeholder="Nome da carta"><input id="manualImage" placeholder="URL da imagem (opcional)"><button id="manualAdd">Adicionar</button></div></details></div><div id="tcgOwned" class="hidden"></div>';
  document.body.append(dialog);
  const panel=document.createElement('section');panel.id='tcgPanel';panel.className='tcg-panel';panel.innerHTML='<h2>Minha coleção de cartas ilustradas</h2><p class="muted">Toque na imagem de qualquer Pokémon da lista para escolher as versões de cartas que você possui. As marcações antigas por espécie são preservadas.</p><div class="tcg-bar"><button id="tcgMyCards">Ver minhas cartas cadastradas</button><button id="tcgPublish" class="primary">Publicar coleção</button><button id="tcgUnpublish">Desativar compartilhamento</button></div><div class="tcg-form"><input id="tcgPublicName" maxlength="60" placeholder="Nome público da coleção"><input id="tcgShareLink" class="tcg-share-url" readonly placeholder="O link aparecerá após publicar"><button id="tcgCopy">Copiar link</button></div><p id="tcgPanelMessage" class="tcg-notice">Entre com sua conta para salvar cartas e compartilhar.</p>';
  const main=document.querySelector('main');main.insertBefore(panel,main.querySelector('section'));
- $('tcgClose').onclick=()=>dialog.close();$('tcgTabCatalog').onclick=()=>tab('catalog');$('tcgTabOwned').onclick=()=>tab('owned');$('tcgSearch').onclick=()=>search();$('tcgQuery').onkeydown=e=>{if(e.key==='Enter')search()};$('tcgMore').onclick=()=>{page++;renderCatalog()};$('manualAdd').onclick=manualAdd;
+ $('tcgClose').onclick=()=>dialog.close();$('tcgOnlyImages').onchange=e=>$('tcgResults').classList.toggle('tcg-only-available',e.target.checked);$('tcgTabCatalog').onclick=()=>tab('catalog');$('tcgTabOwned').onclick=()=>tab('owned');$('tcgSearch').onclick=()=>search();$('tcgQuery').onkeydown=e=>{if(e.key==='Enter')search()};$('tcgMore').onclick=()=>{page++;renderCatalog()};$('manualAdd').onclick=manualAdd;
  $('tcgMyCards').onclick=()=>{current={id:0,name:'Todas as cartas'};openOwned()};$('tcgPublish').onclick=publish;$('tcgUnpublish').onclick=unpublish;$('tcgCopy').onclick=()=>navigator.clipboard.writeText($('tcgShareLink').value).then(()=>$('tcgPanelMessage').textContent='Link copiado.').catch(()=>$('tcgPanelMessage').textContent='Selecione o endereço e copie manualmente.');
  document.querySelector('#cards').addEventListener('click',e=>{const img=e.target.closest('.poke img');if(!img)return;const article=img.closest('.poke');const label=article.querySelector('strong')?.textContent||'';const n=Number(label.match(/#(\d+)/)?.[1]);if(n>0){current={id:n,name:label.replace(/^#\d+\s*/, '')};$('tcgQuery').value=current.name;dialog.showModal();search()}});
  document.querySelector('#cards').addEventListener('mouseover',e=>{if(e.target.matches('.poke img'))e.target.classList.add('dex-click')});
@@ -48,7 +61,7 @@ function start(){
  const wait=setInterval(()=>{try{auth=getAuth(getApp());db=getFirestore(getApp());clearInterval(wait);onAuthStateChanged(auth,u=>{user=u;if(unsub){unsub();unsub=null}owned=[];if(u){unsub=onSnapshot(collection(db,'users',u.uid,'ownedCards'),snap=>{owned=snap.docs.map(d=>({key:d.id,...d.data()}));if(dialog.open&&$('tcgOwned').classList.contains('hidden')===false)renderOwned()});getDoc(doc(db,'publicCollections',u.uid)).then(s=>{if(s.exists()&&s.data().enabled){$('tcgShareLink').value=`${base}?colecao=${encodeURIComponent(u.uid)}`;$('tcgPublicName').value=s.data().displayName||''}}).catch(()=>{});$('tcgPanelMessage').textContent='Conectado. As cartas individuais são sincronizadas pelo Firebase.'}else $('tcgPanelMessage').textContent='Faça login para cadastrar cartas individuais.'})}catch{}},250);
  }
 function tab(t){$('tcgCatalog').classList.toggle('hidden',t!=='catalog');$('tcgOwned').classList.toggle('hidden',t!=='owned');$('tcgTabCatalog').classList.toggle('primary',t==='catalog');$('tcgTabOwned').classList.toggle('primary',t==='owned');if(t==='owned')renderOwned()}
-async function search(){tab('catalog');cards=[];page=0;$('tcgTitle').textContent=`#${String(current.id).padStart(4,'0')} ${current.name}`;msg('Consultando catálogo TCGdex...');$('tcgResults').replaceChildren();try{const query=encodeURIComponent(current.name);const res=await fetch(`https://api.tcgdex.net/v2/en/cards?name=${query}`);if(!res.ok)throw Error(`HTTP ${res.status}`);const data=await res.json();if(!Array.isArray(data))throw Error('Resposta inesperada do catálogo');cards=data.filter(x=>x.id);msg(`${cards.length} cartas encontradas. Selecione a imagem correspondente à sua carta. A busca usa o catálogo internacional; confira coleção e número antes de cadastrar.`);renderCatalog()}catch(e){msg('Não foi possível consultar a TCGdex: '+e.message+'. Você pode usar o cadastro manual.') }}
+async function search(){tab('catalog');cards=[];page=0;$('tcgTitle').textContent=`#${String(current.id).padStart(4,'0')} ${current.name}`;msg('Consultando catálogo TCGdex...');$('tcgResults').replaceChildren();try{const query=encodeURIComponent($('tcgQuery').value.trim()||current.name);const res=await fetch(`https://api.tcgdex.net/v2/en/cards?name=${query}`);if(!res.ok)throw Error(`HTTP ${res.status}`);const data=await res.json();if(!Array.isArray(data))throw Error('Resposta inesperada do catálogo');cards=data.filter(x=>x.id);msg(`${cards.length} cartas encontradas. Selecione a imagem correspondente à sua carta. A busca usa o catálogo internacional; confira coleção e número antes de cadastrar.`);renderCatalog()}catch(e){msg('Não foi possível consultar a TCGdex: '+e.message+'. Você pode usar o cadastro manual.') }}
 function renderCatalog(){const area=$('tcgResults');area.replaceChildren();const slice=cards.slice(0,(page+1)*size);for(const c of slice){const item=addEl('div','tcg-item');item.append(imageElement(c),addEl('small','',`${c.name||current.name} · ${c.id}`));const btn=addEl('button','primary','Tenho esta carta');btn.onclick=()=>saveCard({catalogId:c.id,name:c.name||current.name,image:c.image,pokemonId:current.id,quantity:1});item.append(btn);area.append(item)}$('tcgMore').classList.toggle('hidden',slice.length>=cards.length)}
 async function saveCard(c){if(!user){msg('Entre com sua conta antes de cadastrar cartas.');return}if(!idOk(c.catalogId)){msg('Identificador de carta inválido.');return}const key=`${String(c.pokemonId).padStart(4,'0')}_${c.catalogId}`;const old=owned.find(x=>x.key===key);const raw=prompt('Quantidade desta versão de carta:',String(old?.quantity||c.quantity||1));if(raw===null)return;const quantity=Number(raw);if(!Number.isInteger(quantity)||quantity<1||quantity>9999){msg('Informe uma quantidade entre 1 e 9999.');return}const binder=prompt('Álbum/binder (opcional):',old?.binder||'');if(binder===null)return;const position=prompt('Página e posição (opcional):',old?.position||'');if(position===null)return;try{await setDoc(doc(db,'users',user.uid,'ownedCards',key),{pokemonId:c.pokemonId,catalogId:c.catalogId,name:c.name,image:c.image||'',quantity,binder:binder.slice(0,100),position:position.slice(0,100),updatedAt:Date.now()});msg('Carta cadastrada na sua coleção privada. Para atualizar o link público, clique em Publicar coleção.')}catch(e){msg('Falha ao salvar: '+e.message)}}
 function manualAdd(){const catalogId=$('manualId').value.trim(),name=$('manualName').value.trim()||current.name,image=$('manualImage').value.trim();if(!idOk(catalogId)){msg('Informe um identificador com letras, números, hífen ou sublinhado.');return}if(image&&!/^https:\/\//i.test(image)){msg('A URL da imagem deve começar com https://');return}saveCard({catalogId,name,image,pokemonId:current.id,quantity:1})}
