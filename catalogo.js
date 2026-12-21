@@ -2,7 +2,7 @@ import {getApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {getFirestore,collection,doc,getDoc,getDocs,getDocFromServer,getDocsFromServer,query,where,runTransaction,onSnapshot,setDoc,deleteDoc,writeBatch} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 
-/* Catálogo de cartas, cadastro de versões e coleção pública — V2.5.0 */
+/* Catálogo de cartas, cadastro de versões e coleção pública — V2.6.0 */
 const $ = id => document.getElementById(id);
 const idOk = s => /^[a-zA-Z0-9_.-]{1,180}$/.test(s);
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');

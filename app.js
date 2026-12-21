@@ -4,7 +4,7 @@ import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase
 import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,onAuthStateChanged,signOut,createUserWithEmailAndPassword,signInWithEmailAndPassword} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,setDoc,writeBatch,getDocsFromServer,runTransaction} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 
-/* Minha Pokédex TCG V2.5.0 */
+/* Minha Pokédex TCG V2.6.0 */
 const $ = id => document.getElementById(id);
 const ends = [151, 251, 386, 493, 649, 721, 809, 905, 1025];
 const TOTAL = 1025;
@@ -409,7 +409,7 @@ $('backup').onclick = async () => {
       const totals={};for(const c of versions)totals[c.pokemonId]=(totals[c.pokemonId]||0)+Number(c.quantity||0);
       for(const [n,q] of Object.entries(totals))data[n]={qty:Math.max(Number(data[n]?.qty)||0,q),note:data[n]?.note||'',updatedAt:data[n]?.updatedAt||Date.now()};
     }
-    const payload={format:'pokedex-2.5.0',data,names,favorites:[...favorites],exportedAt:new Date().toISOString()};
+    const payload={format:'pokedex-2.6.0',data,names,favorites:[...favorites],exportedAt:new Date().toISOString()};
     if(versions!==null){
       payload.ownedCards=versions;
       if(!window.pokedexExportChinese)throw Error('Aguarde o carregamento do fichário chinês.');

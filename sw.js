@@ -1,5 +1,5 @@
-const CACHE='pokedex-firebase-v250';
-const CORE=['./','./index.html','./app.js?v=2.5.0','./catalogo.js?v=2.5.0','./chinesas.js?v=2.5.0','./catalogo.css?v=2.5.0','./acervo-anterior.js','./firebase-config.js','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
+const CACHE='pokedex-firebase-v260';
+const CORE=['./','./index.html','./app.js?v=2.6.0','./catalogo.js?v=2.6.0','./chinesas.js?v=2.6.0','./chinese-catalog.js?v=2.6.0','./catalogo.css?v=2.6.0','./acervo-anterior.js','./firebase-config.js','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 // Cada arquivo é guardado separadamente: a falta de um (ex.: ícone) não impede a instalação.
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>Promise.all(CORE.map(u=>c.add(u).catch(()=>{})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('pokedex-firebase-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
