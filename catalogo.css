@@ -206,3 +206,22 @@ dialog label input{color:var(--ink)}
 
 /* V2.4.1 */
 .reg-mode{display:grid;gap:6px;margin:8px 0;color:inherit}.reg-mode select{width:100%;max-width:100%;min-width:0;font:inherit}.reg-mode small{font-size:.8rem;line-height:1.4}.reg-mode[hidden]{display:none!important}
+
+/* V2.5 — organização física da coleção */
+.binder-panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+.binder-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin-top:12px}
+.binder-tile{text-align:left;display:grid;grid-template-columns:12px 1fr;gap:4px 8px;align-items:center;padding:12px;min-width:0}
+.binder-tile small{grid-column:2;font-size:12px;overflow-wrap:anywhere}
+.binder-swatch{width:12px;height:12px;border-radius:4px;background:var(--binder-color);border:1px solid #777}
+.binder-tile[aria-pressed=true]{outline:2px solid var(--focus);background:var(--surface-2)}
+.binder-meta{border-left:4px solid var(--binder-color);padding-left:7px}
+.cn-panel{padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.cn-top{display:flex;align-items:start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.cn-meter{height:8px;background:var(--surface-2);border-radius:999px;overflow:hidden;margin:12px 0}.cn-meter>i{display:block;background:#2563eb;height:100%;width:0%}
+.cn-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.cn-form label{display:grid;gap:4px;font-size:13px;color:var(--muted)}.cn-form input,.cn-form select{min-width:0;width:100%}
+.cn-form .wide{grid-column:1/-1}.cn-actions{display:flex;gap:8px;flex-wrap:wrap}
+.cn-item{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;margin:8px 0;flex-wrap:wrap}
+.cn-item img{width:65px;height:90px;object-fit:contain;border-radius:6px}.cn-item>div{flex:1;min-width:140px}.cn-item small{display:block;color:var(--muted);overflow-wrap:anywhere}
+.cn-list-header{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.cn-list-header input{flex:1;min-width:100px}
+@media(max-width:520px){.binder-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cn-form{grid-template-columns:repeat(2,minmax(0,1fr))}.cn-item button{min-height:38px}}

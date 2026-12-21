@@ -4,10 +4,47 @@ import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase
 import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,onAuthStateChanged,signOut,createUserWithEmailAndPassword,signInWithEmailAndPassword} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot,setDoc,writeBatch,getDocsFromServer,runTransaction} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 
-/* Minha Pokédex TCG V2.4.1 */
+/* Minha Pokédex TCG V2.5.0 */
 const $ = id => document.getElementById(id);
 const ends = [151, 251, 386, 493, 649, 721, 809, 905, 1025];
 const TOTAL = 1025;
+const BINDERS = [
+  ['Verde','#16834b'],['Vermelho','#d33d40'],['Azul','#2563eb'],['Amarelo','#eab308'],
+  ['Roxo','#8b5cf6'],['Laranja','#f97316'],['Branco','#ffffff']
+];
+const CAPACITY = 160;
+function binderInfo(n) {
+  const index = Math.floor((n-1)/CAPACITY), slot = (n-1)%CAPACITY+1;
+  const [color,hex] = BINDERS[index];
+  return {number:index+1, color, hex, slot, face:Math.ceil(slot/4), pocket:(slot-1)%4+1};
+}
+window.pokedexBinder = binderInfo;
+let chineseCount = 0;
+window.addEventListener('pokedex:chinese', e => {
+  chineseCount = Number(e.detail?.quantity)||0;
+  updateBinders();
+});
+function updateBinders(){
+  for(let i=0;i<BINDERS.length;i++){
+    const start=i*CAPACITY+1,end=Math.min((i+1)*CAPACITY,TOTAL);
+    let have=0;for(let n=start;n<=end;n++)if(qty(n)>0)have++;
+    const b=$('binderCount'+(i+1));if(b)b.textContent=have+' / '+(end-start+1)+' espécies';
+  }
+  const b=$('binderCount8');if(b)b.textContent=chineseCount+' / 160 cartas';
+}
+function buildBinders(){
+  const area=$('binderGrid');
+  [...BINDERS,['Azul','#2563eb']].forEach(([color,hex],i)=>{
+    const button=el('button','binder-tile');button.type='button';
+    button.style.setProperty('--binder-color',hex);
+    const dot=el('span','binder-swatch');dot.setAttribute('aria-hidden','true');
+    const title=el('strong','', i===7?'8 · Azul (chinês)':(i+1)+' · '+color);
+    const range=el('small','muted',i===7?'Cartas chinesas':String(i*CAPACITY+1).padStart(4,'0')+'–'+String(Math.min((i+1)*CAPACITY,TOTAL)).padStart(4,'0'));
+    const count=el('small','');count.id='binderCount'+(i+1);
+    button.append(dot,title,range,count);button.onclick=()=>{ $('album').value=String(i+1);page=0;render();$('album').scrollIntoView({block:'start',behavior:'smooth'});};
+    area.append(button);
+  });
+}
 const configured = !!firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith('COLE_') && !!firebaseConfig.projectId && !firebaseConfig.projectId.startsWith('SEU-');
 
 let auth = null, db = null, user = null, unsubscribe = null, cloudRows = {};
@@ -38,7 +75,7 @@ function persist() {
   } catch { status('Sem espaço no armazenamento local. Exporte um backup.'); }
 }
 function norm(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
-function loc(n) { const x = (n - 1) % 100; return `Binder ${Math.ceil(n / 100)} · Face ${Math.floor(x / 20) * 8 + Math.floor(x % 20 / 4) + 1} · Bolso ${x % 4 + 1}`; }
+function loc(n) { const b=binderInfo(n);return `Fichário ${b.number} · ${b.color} · Face ${b.face} · Bolso ${b.pocket}`; }
 function gen(n) { return ends.findIndex(e => n <= e) + 1; }
 
 /* Nomes: o nome salvo continua sendo o da PokéAPI; só a exibição e a busca no catálogo usam o nome "bonito". */
@@ -131,7 +168,7 @@ function buildCard(n) {
   fav.onclick = () => toggleFavorite(n);
   head.append(num, title, fav);
 
-  const meta = el('div', 'meta', loc(n));
+  const meta = el('div', 'meta binder-meta', loc(n)); meta.style.setProperty('--binder-color',binderInfo(n).hex);
   const count = el('div', 'poke-count');
 
   const ctrl = el('div', 'ctrl');
@@ -181,7 +218,7 @@ function updateCard(c, n) {
 function filtered() {
   const q = norm($('search').value), a = +$('album').value, g = +$('gen').value, f = $('filter').value, arr = [];
   for (let n = 1; n <= TOTAL; n++) {
-    if (a && Math.ceil(n / 100) !== a) continue;
+    if (a && binderInfo(n).number !== a) continue;
     if (g && gen(n) !== g) continue;
     if (q && !norm(names[n] || '').includes(q) && !norm(pretty(n)).includes(q) && !String(n).padStart(4, '0').includes(q)) continue;
     if (f === 'have' && !qty(n)) continue;
@@ -204,7 +241,13 @@ function render() {
   if (rerender) { rerender = false; render(); }
 }
 function renderNow() {
-  updateStats();
+  updateStats();updateBinders();
+  const china=$('album').value==='8';
+  $('chinaSection').classList.toggle('hidden',!china);
+  $('ptResults').classList.toggle('hidden',china);
+  for(const id of ['search','gen','filter','sort']) $(id).classList.toggle('hidden',china);
+  for(let i=0;i<8;i++){const b=$('binderGrid').children[i];if(b)b.setAttribute('aria-pressed',String($('album').value===String(i+1)));}
+  if(china)return;
   const arr = filtered(), pageSize = 60, pages = Math.max(1, Math.ceil(arr.length / pageSize));
   page = Math.max(0, Math.min(page, pages - 1));
   const els = [];
@@ -366,11 +409,16 @@ $('backup').onclick = async () => {
       const totals={};for(const c of versions)totals[c.pokemonId]=(totals[c.pokemonId]||0)+Number(c.quantity||0);
       for(const [n,q] of Object.entries(totals))data[n]={qty:Math.max(Number(data[n]?.qty)||0,q),note:data[n]?.note||'',updatedAt:data[n]?.updatedAt||Date.now()};
     }
-    const payload={format:'pokedex-2.4.1',data,names,favorites:[...favorites],exportedAt:new Date().toISOString()};
-    if(versions!==null)payload.ownedCards=versions;
+    const payload={format:'pokedex-2.5.0',data,names,favorites:[...favorites],exportedAt:new Date().toISOString()};
+    if(versions!==null){
+      payload.ownedCards=versions;
+      if(!window.pokedexExportChinese)throw Error('Aguarde o carregamento do fichário chinês.');
+      try{payload.chineseCards=await window.pokedexExportChinese()}catch(e){payload.chineseBackupWarning='Fichário chinês não exportado: '+e.message;}
+      if(user?.uid!==backupUid)throw Error('A conta mudou durante o backup.');
+    }
     const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='backup-pokedex-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-    status(versions!==null?'Backup exportado com '+versions.length+' versões individuais.':'Backup local exportado; entre para incluir as versões individuais.');
+    status(versions!==null?'Backup exportado com '+versions.length+' versões individuais. '+(payload.chineseBackupWarning||('Chinesas: '+payload.chineseCards.length+' versões.')):'Backup local exportado; entre para incluir as versões individuais.');
   }catch(e){status('Falha ao exportar backup completo: '+e.message)}finally{btn.disabled=false}
 };
 $('restoreVersions').onclick=()=>$('versionsFile').click();
@@ -378,11 +426,12 @@ $('versionsFile').onchange=async e=>{
  const btn=$('restoreVersions');const file=e.target.files[0];if(!file)return;btn.disabled=true;
  try{
    if(!user||!window.pokedexRestoreVersions)throw Error('Entre com a conta antes de restaurar versões.');
-   const obj=JSON.parse(await file.text());if(!Array.isArray(obj.ownedCards))throw Error('Backup sem versões individuais.');
+   const obj=JSON.parse(await file.text());if(!Array.isArray(obj.ownedCards)&&!Array.isArray(obj.chineseCards))throw Error('Backup sem versões individuais.');
    if(!confirm('Importar versões ausentes para a conta conectada? As versões que já existem serão mantidas. Nenhuma carta será excluída.'))return;
    status('Restaurando versões…');
-   const r=await window.pokedexRestoreVersions(obj);
-   status(r.added+' versões adicionadas; '+r.skipped+' existentes preservadas. '+(r.failed.length?r.failed.length+' espécies com falha: '+r.failed.join('; '):'Concluído.'));
+   const r=Array.isArray(obj.ownedCards)?await window.pokedexRestoreVersions(obj):{added:0,skipped:0,failed:[]};
+   let cn='';if(Array.isArray(obj.chineseCards)&&window.pokedexRestoreChinese){try{const c=await window.pokedexRestoreChinese(obj.chineseCards);cn=' Chinesas: '+c.added+' adicionadas, '+c.skipped+' preservadas.';}catch(e){cn=' Falha nas chinesas: '+e.message;}}
+   status(r.added+' versões adicionadas; '+r.skipped+' existentes preservadas. '+(r.failed.length?r.failed.length+' espécies com falha: '+r.failed.join('; '):'Concluído.')+cn);
  }catch(err){status('Falha na restauração: '+err.message)}finally{btn.disabled=false;e.target.value=''}
 };
 $('restore').onclick = () => $('file').click();
@@ -408,7 +457,9 @@ $('search').addEventListener('input', () => { clearTimeout(searchTimer); searchT
 for (const id of ['album', 'gen', 'filter', 'sort']) $(id).addEventListener('change', () => { page = 0; render(); });
 $('prev').onclick = () => { page--; render(); window.scrollTo({top: $('cards').offsetTop - 80, behavior: 'smooth'}); };
 $('next').onclick = () => { page++; render(); window.scrollTo({top: $('cards').offsetTop - 80, behavior: 'smooth'}); };
-for (let n = 1; n <= 11; n++) $('album').add(new Option(`Binder ${n}: ${n * 100 - 99}–${Math.min(n * 100, TOTAL)}`, n));
+for (let n = 1; n <= 7; n++) $('album').add(new Option(`Fichário ${n} · ${BINDERS[n-1][0]}: ${(n-1)*CAPACITY+1}–${Math.min(n*CAPACITY,TOTAL)}`, n));
+$('album').add(new Option('Fichário 8 · Azul (chinês)',8));
+buildBinders();
 ends.forEach((_, i) => $('gen').add(new Option(`Geração ${i + 1}`, i + 1)));
 let deferred;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; $('install').classList.remove('hidden'); });

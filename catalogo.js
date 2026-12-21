@@ -2,7 +2,7 @@ import {getApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {getFirestore,collection,doc,getDoc,getDocs,getDocFromServer,getDocsFromServer,query,where,runTransaction,onSnapshot,setDoc,deleteDoc,writeBatch} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 
-/* Catálogo de cartas, cadastro de versões e coleção pública — V2.4.1 */
+/* Catálogo de cartas, cadastro de versões e coleção pública — V2.5.0 */
 const $ = id => document.getElementById(id);
 const idOk = s => /^[a-zA-Z0-9_.-]{1,180}$/.test(s);
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -184,7 +184,7 @@ function askRegister({card, old}) {
     const modeHelp=addEl('small','muted','Uma identificação altera apenas a versão, sem aumentar ou diminuir a quantidade total.');modeLabel.append(modeHelp);
     const syncMode=()=>{const delta=Number(q.value)-countInt(old?.quantity);modeLabel.hidden=delta===0;mode.required=delta!==0;mode.options[1].textContent=delta>=0?'Nova aquisição (somar ao total)':'Retirar cartas da coleção (reduzir total)';mode.options[2].textContent=delta>=0?'Identificar cartas existentes (manter total)':'Retirar apenas a identificação (manter total)'};
     q.addEventListener('input',syncMode);minus.addEventListener('click',syncMode);plus.addEventListener('click',syncMode);syncMode();
-    const binderLabel = addEl('label', '', 'Álbum / binder (opcional)'); const binder = document.createElement('input'); binder.maxLength = 100; binder.value = old?.binder || ''; binderLabel.append(binder);
+    const binderLabel = addEl('label', '', 'Álbum / binder (opcional)'); const binder = document.createElement('input'); binder.maxLength = 100; binder.value = old?.binder || (window.pokedexBinder&&card.pokemonId ? 'Fichário '+window.pokedexBinder(card.pokemonId).number+' · '+window.pokedexBinder(card.pokemonId).color : ''); binderLabel.append(binder);
     const posLabel = addEl('label', '', 'Página e posição (opcional)'); const pos = document.createElement('input'); pos.maxLength = 100; pos.value = old?.position || ''; posLabel.append(pos);
     const error = addEl('p', 'reg-error'); error.setAttribute('role', 'alert');
 

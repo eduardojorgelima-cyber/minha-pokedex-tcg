@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Minha Pokédex TCG</title>
-<link rel="stylesheet" href="./catalogo.css?v=2.4.1">
+<link rel="stylesheet" href="./catalogo.css?v=2.5.0">
 </head>
 <body>
 <main>
@@ -17,7 +17,7 @@
     <div class="masthead-top">
       <div>
         <h1>Minha Pokédex TCG</h1>
-        <p class="muted">1.025 espécies · 11 fichários de 160 posições</p>
+        <p class="muted">1.025 espécies · 7 fichários PT-BR + 1 chinês · 160 posições cada</p>
       </div>
       <div class="account">
         <span id="authState" class="pill">Inicializando…</span>
@@ -66,10 +66,13 @@
 
   <div id="tcgSlot"></div>
 
+  <section class="binder-panel" aria-label="Meus fichários">
+    <h2>Meus fichários</h2><div id="binderGrid" class="binder-grid"></div>
+  </section>
   <section class="list-section">
     <div class="filters">
       <input id="search" type="search" placeholder="Pesquisar nome ou número" aria-label="Pesquisar">
-      <select id="album" aria-label="Fichário"><option value="0">Todos os fichários</option></select>
+      <select id="album" aria-label="Fichário"><option value="0">Todos os fichários PT-BR</option></select>
       <select id="gen" aria-label="Geração"><option value="0">Todas as gerações</option></select>
       <select id="filter" aria-label="Situação">
         <option value="all">Todos</option>
@@ -83,12 +86,15 @@
         <option value="cards">Ordem: mais cartas</option>
       </select>
     </div>
+    <div id="chinaSection" class="hidden"></div>
+    <div id="ptResults">
     <p id="summary" class="muted"></p>
     <div id="cards" class="cards"></div>
     <div id="pagination">
       <button id="prev">Anterior</button>
       <span id="pageLabel"></span>
       <button id="next">Próxima</button>
+    </div>
     </div>
   </section>
 </main>
@@ -107,7 +113,8 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script type="module" src="./app.js?v=2.4.1"></script>
-<script type="module" src="./catalogo.js?v=2.4.1"></script>
+<script type="module" src="./app.js?v=2.5.0"></script>
+<script type="module" src="./catalogo.js?v=2.5.0"></script>
+<script type="module" src="./chinesas.js?v=2.5.0"></script>
 </body>
 </html>
